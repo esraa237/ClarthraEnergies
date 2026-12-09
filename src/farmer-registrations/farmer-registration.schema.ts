@@ -1,20 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document } from 'mongoose';
-import {
-  ALTERNATIVE_TO_COGENERATION,
-  BIO_CO2_STATUS,
-  COGENERATION_CAPACITIES,
-  HEAT_UTILIZATION,
-  INJECTION_CAPACITIES,
-  INJECTION_CONSTRAINTS,
-  INTERESTS,
-  JOINT_PROJECT_INTERESTS,
-  LOCALES,
-  NETWORK_OPERATORS,
-  PLANT_STATUSES,
-  PLANT_TYPES,
-  REGISTRATION_STATUSES,
-} from './farmer-registration.values';
+import { LOCALES, PLANT_TYPES, REGISTRATION_STATUSES } from './farmer-registration.values';
 
 @Schema({ _id: false })
 export class FarmDetails {
@@ -30,7 +16,7 @@ export class FarmDetails {
   @Prop({ required: true, enum: PLANT_TYPES })
   plantType: string;
 
-  @Prop({ enum: PLANT_STATUSES })
+  @Prop({ trim: true })
   plantStatus?: string;
 }
 
@@ -38,7 +24,7 @@ export const FarmDetailsSchema = SchemaFactory.createForClass(FarmDetails);
 
 @Schema({ _id: false })
 export class CogenerationDetails {
-  @Prop({ enum: COGENERATION_CAPACITIES })
+  @Prop({ trim: true })
   installedElectricalCapacityKwe?: string;
 
   @Prop({ min: 0 })
@@ -47,10 +33,10 @@ export class CogenerationDetails {
   @Prop({ min: 1900, max: 2200 })
   electricityContractExpiryYear?: number;
 
-  @Prop({ enum: HEAT_UTILIZATION })
+  @Prop({ trim: true })
   currentHeatUtilization?: string;
 
-  @Prop({ enum: ALTERNATIVE_TO_COGENERATION })
+  @Prop({ trim: true })
   consideringAlternativeToCogeneration?: string;
 }
 
@@ -58,16 +44,16 @@ export const CogenerationDetailsSchema = SchemaFactory.createForClass(Cogenerati
 
 @Schema({ _id: false })
 export class InjectionDetails {
-  @Prop({ enum: INJECTION_CAPACITIES })
+  @Prop({ trim: true })
   biomethaneInjectionCapacityNm3h?: string;
 
-  @Prop({ enum: NETWORK_OPERATORS })
+  @Prop({ trim: true })
   networkOperator?: string;
 
-  @Prop({ enum: INJECTION_CONSTRAINTS })
+  @Prop({ trim: true })
   injectionConstraints?: string;
 
-  @Prop({ enum: BIO_CO2_STATUS })
+  @Prop({ trim: true })
   bioCo2Valorization?: string;
 
   @Prop({ min: 0 })
@@ -115,10 +101,10 @@ export class FarmerRegistration extends Document {
   @Prop({ type: InjectionDetailsSchema })
   injection?: InjectionDetails;
 
-  @Prop({ type: [String], default: [], enum: [...new Set([...INTERESTS.cogeneration, ...INTERESTS.injection])] })
+  @Prop({ type: [String], default: [] })
   interests: string[];
 
-  @Prop({ enum: JOINT_PROJECT_INTERESTS })
+  @Prop({ trim: true })
   jointProjectInterest?: string;
 
   @Prop({ type: ContactDetailsSchema, required: true })
@@ -126,6 +112,12 @@ export class FarmerRegistration extends Document {
 
   @Prop({ type: ConsentDetailsSchema, required: true })
   consent: ConsentDetails;
+
+  @Prop({ type: Object, default: {} })
+  customAnswers: Record<string, { label: string; type?: string; value: unknown; displayValue?: string }>;
+
+  @Prop({ type: Object, default: {} })
+  answerLabels: Record<string, unknown>;
 
   @Prop({ required: true, enum: LOCALES, default: 'en' })
   locale: string;

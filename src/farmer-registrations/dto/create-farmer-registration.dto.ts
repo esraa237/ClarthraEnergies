@@ -7,6 +7,7 @@ import {
   IsIn,
   IsInt,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   Length,
@@ -21,25 +22,7 @@ import {
   ValidatorConstraintInterface,
   ValidationArguments,
 } from 'class-validator';
-import {
-  ALTERNATIVE_TO_COGENERATION,
-  BIO_CO2_STATUS,
-  EMAIL_PATTERN,
-  COGENERATION_CAPACITIES,
-  HEAT_UTILIZATION,
-  INJECTION_CAPACITIES,
-  INJECTION_CONSTRAINTS,
-  INTERESTS,
-  JOINT_PROJECT_INTERESTS,
-  LOCALES,
-  NETWORK_OPERATORS,
-  PLANT_STATUSES,
-  PLANT_TYPES,
-  REGISTRATION_STATUSES,
-  VALIDATION,
-} from '../farmer-registration.values';
-
-const INTEREST_OPTIONS = [...new Set(Object.values(INTERESTS).flat())];
+import { EMAIL_PATTERN, LOCALES, PLANT_TYPES, REGISTRATION_STATUSES, VALIDATION } from '../farmer-registration.values';
 
 @ValidatorConstraint({ name: 'plantSectionMatchesType', async: false })
 class PlantSectionMatchesTypeConstraint implements ValidatorConstraintInterface {
@@ -56,23 +39,6 @@ class PlantSectionMatchesTypeConstraint implements ValidatorConstraintInterface 
   defaultMessage(args: ValidationArguments) {
     const [section] = args.constraints as [string];
     return `${section} must be present only when selected by farm.plantType`;
-  }
-}
-
-@ValidatorConstraint({ name: 'interestMatchesPlantType', async: false })
-class InterestMatchesPlantTypeConstraint implements ValidatorConstraintInterface {
-  validate(value: unknown, args: ValidationArguments) {
-    if (!Array.isArray(value)) return false;
-    const registration = args.object as CreateFarmerRegistrationDto;
-    const type = registration.farm?.plantType;
-    const allowed = type === 'both'
-      ? [...new Set([...INTERESTS.cogeneration, ...INTERESTS.injection])]
-      : INTERESTS[type] || [];
-    return value.every((interest) => allowed.includes(interest));
-  }
-
-  defaultMessage() {
-    return 'interests must match the selected plant type';
   }
 }
 
@@ -100,13 +66,15 @@ export class FarmerFarmDto {
 
   @IsOptional()
   @Transform(({ value }) => value === '' ? undefined : value)
-  @IsIn(PLANT_STATUSES)
+  @IsString()
+  @MaxLength(120)
   plantStatus?: string;
 }
 
 export class CogenerationDto {
   @IsOptional()
-  @IsIn(COGENERATION_CAPACITIES)
+  @IsString()
+  @MaxLength(120)
   installedElectricalCapacityKwe?: string;
 
   @IsOptional()
@@ -123,29 +91,35 @@ export class CogenerationDto {
   electricityContractExpiryYear?: number;
 
   @IsOptional()
-  @IsIn(HEAT_UTILIZATION)
+  @IsString()
+  @MaxLength(120)
   currentHeatUtilization?: string;
 
   @IsOptional()
-  @IsIn(ALTERNATIVE_TO_COGENERATION)
+  @IsString()
+  @MaxLength(120)
   consideringAlternativeToCogeneration?: string;
 }
 
 export class InjectionDto {
   @IsOptional()
-  @IsIn(INJECTION_CAPACITIES)
+  @IsString()
+  @MaxLength(120)
   biomethaneInjectionCapacityNm3h?: string;
 
   @IsOptional()
-  @IsIn(NETWORK_OPERATORS)
+  @IsString()
+  @MaxLength(120)
   networkOperator?: string;
 
   @IsOptional()
-  @IsIn(INJECTION_CONSTRAINTS)
+  @IsString()
+  @MaxLength(120)
   injectionConstraints?: string;
 
   @IsOptional()
-  @IsIn(BIO_CO2_STATUS)
+  @IsString()
+  @MaxLength(120)
   bioCo2Valorization?: string;
 
   @IsOptional()
@@ -182,6 +156,40 @@ export class FarmerConsentDto {
   accepted: boolean;
 }
 
+@ValidatorConstraint({ name: 'customRegistrationAnswersShape', async: false })
+class CustomRegistrationAnswersConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+    const entries = Object.entries(value);
+    if (entries.length > 40) return false;
+
+    return entries.every(([key, answer]) => {
+      if (!/^question_[a-z0-9_]{1,60}$/.test(key) || !answer || typeof answer !== 'object' || Array.isArray(answer)) return false;
+      const item = answer as Record<string, unknown>;
+      const answerValue = item.value;
+      const validValue = typeof answerValue === 'string'
+        ? answerValue.length <= 2000
+        : typeof answerValue === 'boolean'
+          ? true
+          : typeof answerValue === 'number'
+            ? Number.isFinite(answerValue)
+            : Array.isArray(answerValue)
+              && answerValue.length <= 50
+              && answerValue.every((entry) => typeof entry === 'string' && entry.length <= 200);
+
+      return typeof item.label === 'string'
+        && item.label.length <= 200
+        && (item.type === undefined || ['text', 'textarea', 'number', 'select', 'multiselect', 'checkbox'].includes(String(item.type)))
+        && (item.displayValue === undefined || (typeof item.displayValue === 'string' && item.displayValue.length <= 2000))
+        && validValue;
+    });
+  }
+
+  defaultMessage() {
+    return 'customAnswers must contain at most 40 valid question answers.';
+  }
+}
+
 export class CreateFarmerRegistrationDto {
   @IsDefined()
   @ValidateNested()
@@ -200,13 +208,14 @@ export class CreateFarmerRegistrationDto {
 
   @IsOptional()
   @IsArray()
-  @IsIn(INTEREST_OPTIONS, { each: true })
-  @Validate(InterestMatchesPlantTypeConstraint)
+  @IsString({ each: true })
+  @MaxLength(120, { each: true })
   interests?: string[];
 
   @IsOptional()
   @Transform(({ value }) => value === '' ? undefined : value)
-  @IsIn(JOINT_PROJECT_INTERESTS)
+  @IsString()
+  @MaxLength(120)
   jointProjectInterest?: string;
 
   @ValidateNested()
@@ -226,6 +235,11 @@ export class CreateFarmerRegistrationDto {
   @IsString()
   @MaxLength(256)
   website?: string;
+
+  @IsOptional()
+  @IsObject()
+  @Validate(CustomRegistrationAnswersConstraint)
+  customAnswers?: Record<string, { label: string; type?: string; value: unknown; displayValue?: string }>;
 }
 
 export class UpdateFarmerRegistrationDto {
@@ -263,7 +277,8 @@ export class FarmerRegistrationQueryDto {
   plantType?: string;
 
   @IsOptional()
-  @IsIn(PLANT_STATUSES)
+  @IsString()
+  @MaxLength(120)
   plantStatus?: string;
 
   @IsOptional()
