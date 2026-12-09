@@ -17,6 +17,7 @@ import { ServicesModule } from './services/services.module';
 import { ContactUsModule } from './contact-us/contact-us.module';
 import { PositionsModule } from './positions/positions.module';
 import { ApplicationsModule } from './applications/applications.module';
+import { FarmerRegistrationsModule } from './farmer-registrations/farmer-registrations.module';
 
 @Module({
   imports: [
@@ -59,6 +60,7 @@ import { ApplicationsModule } from './applications/applications.module';
     ContactUsModule,
     PositionsModule,
     ApplicationsModule,
+    FarmerRegistrationsModule,
   ],
   controllers: [],
   providers: [],
